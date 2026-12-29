@@ -7,6 +7,10 @@ import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.KeyguardManager
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.RippleDrawable
+import android.view.WindowInsets
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -46,8 +50,18 @@ class MainActivity : Activity() {
     private var wanted = 0
 
     private val green = Color.parseColor("#0B6E4F")
-    private val red = Color.parseColor("#B3261E")
-    private val amber = Color.parseColor("#8A5A00")
+    private val dark = Color.parseColor("#085041")
+    private val pale = Color.parseColor("#E1F5EE")
+    private val red = Color.parseColor("#A32D2D")
+    private val redPale = Color.parseColor("#FCEBEB")
+    private val amber = Color.parseColor("#854F0B")
+    private val amberPale = Color.parseColor("#FAEEDA")
+    private val ink = Color.parseColor("#1C1C1C")
+    private val muted = Color.parseColor("#66706C")
+    private val page = Color.parseColor("#F5F7F6")
+    private val line = Color.parseColor("#E1E6E4")
+    private lateinit var header: TextView
+    private lateinit var scroll: ScrollView
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -56,14 +70,38 @@ class MainActivity : Activity() {
         cfg = Config(this)
         screen = savedInstanceState?.getInt("screen") ?: intent.getIntExtra("screen", 0)
         step = savedInstanceState?.getInt("step") ?: 0
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; fitsSystemWindows = true }
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(24)) }
-        val scroll = ScrollView(this).apply { addView(body) }
-        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setBackgroundColor(page) }
+        header = TextView(this).apply { setBackgroundColor(dark); setTextColor(pale); textSize = 19f; setTypeface(typeface, Typeface.BOLD) }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(6), dp(14), dp(24)) }
+        scroll = ScrollView(this).apply { addView(body) }
+        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE) }
+        root.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         root.addView(tabs, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        insets(root)
         setContentView(root)
         Jobs.ensure(this)
+    }
+
+    /** أندرويد 15 يرسم تحت أشرطة النظام: نحسب هوامشها ولوحة المفاتيح بأنفسنا. */
+    @Suppress("DEPRECATION")
+    private fun insets(root: View) {
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        root.setOnApplyWindowInsetsListener { _, i ->
+            val top: Int
+            val bottom: Int
+            if (Build.VERSION.SDK_INT >= 30) {
+                val x = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                top = x.top; bottom = x.bottom
+            } else {
+                top = i.systemWindowInsetTop; bottom = i.systemWindowInsetBottom
+            }
+            header.setPadding(dp(18), top + dp(14), dp(18), dp(14))
+            tabs.setPadding(0, dp(4), 0, bottom + dp(4))
+            i
+        }
+        header.setPadding(dp(18), dp(14), dp(18), dp(14))
+        tabs.setPadding(0, dp(4), 0, dp(4))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -88,32 +126,60 @@ class MainActivity : Activity() {
         val t = TextView(this)
         t.text = s; t.textSize = size
         t.textDirection = View.TEXT_DIRECTION_ANY_RTL
-        if (color != null) t.setTextColor(color)
+        t.setTextColor(color ?: ink)
         if (bold) t.setTypeface(t.typeface, Typeface.BOLD)
-        t.setPadding(0, dp(4), 0, dp(4))
-        into.addView(t)
+        t.setPadding(0, dp(3), 0, dp(3))
+        into.addView(t, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         return t
     }
 
-    private fun title(res: Int) = text(getString(res), 21f, green, true)
+    private fun heading(res: Int) = text(getString(res), 16f, muted, true).apply { setPadding(dp(4), dp(14), dp(4), dp(4)) }
 
-    private fun button(label: CharSequence, into: LinearLayout = body, action: () -> Unit): Button {
+    private fun shape(fill: Int, stroke: Int? = null, radius: Int = 14) = GradientDrawable().apply {
+        setColor(fill); cornerRadius = dp(radius).toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun pressable(fill: Int, stroke: Int? = null, radius: Int = 14): Drawable =
+        RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33000000")), shape(fill, stroke, radius), shape(Color.WHITE, null, radius))
+
+    private fun button(label: CharSequence, into: LinearLayout = body, primary: Boolean = false, action: () -> Unit): Button {
         val b = Button(this)
-        b.text = label; b.isAllCaps = false
+        b.text = label; b.isAllCaps = false; b.textSize = 15f
+        b.stateListAnimator = null
+        b.background = if (primary) pressable(dark, radius = 24) else pressable(Color.WHITE, line, 24)
+        b.setTextColor(if (primary) Color.WHITE else dark)
+        b.minHeight = dp(48)
         b.setOnClickListener { action() }
-        into.addView(b, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        into.addView(b, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         return b
     }
 
-    private fun card(): LinearLayout {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
-        c.background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setStroke(dp(1), Color.LTGRAY) }
-        body.addView(c, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+    private fun card(fill: Int = Color.WHITE, into: LinearLayout = body): LinearLayout {
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)) }
+        c.background = shape(fill, if (fill == Color.WHITE) line else null)
+        into.addView(c, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+        return c
+    }
+
+    private fun icon(res: Int, tint: Int, size: Int = 24) = ImageView(this).apply {
+        setImageResource(res); imageTintList = ColorStateList.valueOf(tint)
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    }
+
+    /** سطر: أيقونة، ثم عنوان وتحته وصف، ثم ما يُضاف في آخره. */
+    private fun row(res: Int, tint: Int, title: String, sub: String, fill: Int = Color.WHITE): LinearLayout {
+        val c = card(fill).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        c.addView(icon(res, tint))
+        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(12), 0) }
+        text(title, 16f, ink, true, v)
+        if (sub.isNotBlank()) text(sub, 13f, muted, into = v)
+        c.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         return c
     }
 
     private fun field(hint: Int, value: String = "", type: Int = InputType.TYPE_CLASS_TEXT, into: LinearLayout = body): EditText {
-        text(getString(hint), 13f, into = into)
+        text(getString(hint), 13f, muted, into = into)
         val e = EditText(this)
         e.setText(value); e.inputType = type
         if (type and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_URI ||
@@ -125,22 +191,46 @@ class MainActivity : Activity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     private fun time(t: Long) = if (t <= 0) "—" else SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(t))
 
+    private fun ago(t: Long): String {
+        if (t <= 0) return getString(R.string.never)
+        val m = (System.currentTimeMillis() - t) / 60000
+        return when {
+            m < 1 -> getString(R.string.just_now)
+            m < 60 -> getString(R.string.minutes_ago, m.toInt())
+            else -> time(t)
+        }
+    }
+
     private fun render() {
+        val y = scroll.scrollY
         body.removeAllViews(); tabs.removeAllViews()
-        if (!cfg.wizardDone) { wizard(); return }
-        listOf(R.string.tab_status, R.string.tab_sources, R.string.tab_log, R.string.tab_settings).forEachIndexed { i, res ->
-            val b = Button(this, null, android.R.attr.borderlessButtonStyle)
-            b.text = getString(res); b.isAllCaps = false; b.textSize = 13f; b.maxLines = 1
-            b.setTextColor(if (i == screen) green else Color.GRAY)
-            if (i == screen) b.setTypeface(b.typeface, Typeface.BOLD)
-            b.setOnClickListener { open(i) }
-            tabs.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        if (!cfg.wizardDone) {
+            tabs.visibility = View.GONE
+            header.text = getString(R.string.app_name)
+            wizard(); return
+        }
+        tabs.visibility = View.VISIBLE
+        val names = listOf(R.string.tab_status, R.string.tab_sources, R.string.tab_log, R.string.tab_settings)
+        val icons = listOf(R.drawable.ic_home, R.drawable.ic_inbox, R.drawable.ic_list, R.drawable.ic_settings)
+        header.text = getString(if (screen == 0) R.string.app_name else names[screen])
+        names.forEachIndexed { n, res ->
+            val color = if (n == screen) green else muted
+            val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = dp(56) }
+            t.background = pressable(Color.WHITE)
+            t.addView(icon(icons[n], color))
+            val label = TextView(this).apply { text = getString(res); textSize = 12f; maxLines = 1; gravity = Gravity.CENTER; setTextColor(color) }
+            if (n == screen) label.setTypeface(label.typeface, Typeface.BOLD)
+            t.addView(label)
+            t.isClickable = true; t.isFocusable = true; t.isSelected = n == screen
+            t.setOnClickListener { open(n) }
+            tabs.addView(t, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
         when (screen) { 0 -> status(); 1 -> sources(); 2 -> log(); else -> settings() }
+        scroll.post { scroll.scrollTo(0, y) }
     }
 
     private fun open(i: Int) {
-        if (cfg.lock && i >= 2 && !unlocked) { wanted = i; askLock(2) } else { screen = i; render() }
+        if (cfg.lock && i >= 2 && !unlocked) { wanted = i; askLock(2) } else { screen = i; scroll.scrollTo(0, 0); render() }
     }
 
     @Suppress("DEPRECATION")
@@ -162,30 +252,48 @@ class MainActivity : Activity() {
 
     // ───────── الحالة
     private fun status() {
-        title(R.string.tab_status)
         val problems = Alerts.problems(this)
-        val c = card()
-        if (problems.isEmpty()) text(getString(R.string.all_good), 18f, green, true, c)
-        else problems.forEach { text("• $it", 15f, red, into = c) }
-        if (cfg.lastError.isNotEmpty()) text(cfg.lastError, 13f, amber, into = c)
+        val (fill, color, res, head) = when {
+            !cfg.configured -> Look(amberPale, amber, R.drawable.ic_warning, R.string.state_setup)
+            problems.isNotEmpty() -> Look(redPale, red, R.drawable.ic_warning, R.string.state_problem)
+            cfg.sources.isEmpty() -> Look(amberPale, amber, R.drawable.ic_warning, R.string.state_no_sources)
+            else -> Look(pale, dark, R.drawable.ic_check, R.string.all_good)
+        }
+        val c = card(fill).apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(14), dp(20), dp(14), dp(18)) }
+        c.addView(icon(res, color, 44))
+        text(getString(head), 21f, color, true, c).gravity = Gravity.CENTER
+        text(getString(R.string.stat_last, ago(cfg.lastOk)), 13f, color, into = c).gravity = Gravity.CENTER
+
+        problems.forEach { row(R.drawable.ic_warning, red, it, "", redPale) }
 
         val box = Outbox.get(this)
         val day = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-        val n = card()
-        text(getString(R.string.stat_last, time(cfg.lastOk)), into = n)
-        text(getString(R.string.stat_pending, box.pendingCount()), into = n)
-        text(getString(R.string.stat_today, box.sentSince(day)), into = n)
-        text(getString(R.string.stat_excluded, cfg.excluded), into = n)
+        val pending = box.pendingCount()
+        val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun tile(label: Int, value: Int, start: Int) {
+            val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.WHITE, line) }
+            text(getString(label), 13f, muted, into = v)
+            text(value.toString(), 28f, ink, true, v)
+            tiles.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = start })
+        }
+        tile(R.string.stat_today, box.sentSince(day), 0)
+        tile(R.string.stat_pending, pending, dp(10))
+        body.addView(tiles, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
 
-        button(getString(R.string.send_now)) {
+        if (cfg.lastError.isNotEmpty() && (pending > 0 || cfg.blocked.isNotEmpty())) text(cfg.lastError, 13f, amber)
+        if (cfg.excluded > 0) text(getString(R.string.stat_excluded, cfg.excluded), 13f, muted)
+        permissions(onlyMissing = true)
+
+        button(getString(R.string.send_now), primary = true) {
             cfg.blocked = ""
             Capture.io.execute { Capture.scanSms(this) }
             NotifListener.instance?.rescan()
             Capture.io.execute { Sender.flush(this) { runOnUiThread { render() } } }
         }
         button(getString(R.string.test_connection)) { runTest() }
-        permissions()
     }
+
+    private data class Look(val fill: Int, val color: Int, val icon: Int, val title: Int)
 
     private fun runTest(after: (() -> Unit)? = null) {
         toast(getString(R.string.testing))
@@ -198,22 +306,29 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun permissions() {
-        fun row(ok: Boolean, label: Int, action: () -> Unit) {
-            val c = card()
-            text((if (ok) "✓ " else "✗ ") + getString(label), 15f, if (ok) green else red, into = c)
-            if (!ok) button(getString(R.string.fix), c) { action() }
+    private fun permissions(onlyMissing: Boolean = false) {
+        fun need(ok: Boolean, label: Int, action: () -> Unit) {
+            if (ok) {
+                if (!onlyMissing) row(R.drawable.ic_check, green, getString(label), "")
+                return
+            }
+            val c = row(R.drawable.ic_warning, amber, getString(label), getString(R.string.not_granted), amberPale)
+            val b = Button(this)
+            b.text = getString(R.string.fix); b.isAllCaps = false; b.stateListAnimator = null
+            b.background = pressable(Color.WHITE, line, 20); b.setTextColor(dark)
+            b.setOnClickListener { action() }
+            c.addView(b, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        if (Needs.sms(cfg)) row(Needs.smsGranted(this), R.string.perm_sms) {
+        if (Needs.sms(cfg)) need(Needs.smsGranted(this), R.string.perm_sms) {
             requestPermissions(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS), 1)
         }
-        if (Needs.notifications(cfg)) row(Alerts.listenerEnabled(this), R.string.perm_listener) {
+        if (Needs.notifications(cfg)) need(Alerts.listenerEnabled(this), R.string.perm_listener) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        if (Build.VERSION.SDK_INT >= 33) row(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED, R.string.perm_alerts) {
+        if (Build.VERSION.SDK_INT >= 33) need(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED, R.string.perm_alerts) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        row(getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), R.string.perm_battery) { battery() }
+        need(getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), R.string.perm_battery) { battery() }
         if ((Needs.sms(cfg) && !Needs.smsGranted(this)) || (Needs.notifications(cfg) && !Alerts.listenerEnabled(this))) {
             text(getString(R.string.restricted_help), 13f, amber)
             button(getString(R.string.app_page)) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
@@ -236,29 +351,34 @@ class MainActivity : Activity() {
 
     // ───────── المصادر
     private fun sources() {
-        title(R.string.tab_sources)
         val list = cfg.sources
-        if (list.isEmpty()) text(getString(R.string.no_sources), color = amber)
-        list.forEach { s ->
-            val c = card()
-            text(s.label.ifBlank { s.match }, 17f, bold = true, into = c)
-            val kind = getString(when (s.kind) { SourceKind.SMS -> R.string.kind_sms; SourceKind.APP -> R.string.kind_app; SourceKind.WHATSAPP -> R.string.kind_wa })
-            var d = "$kind — ${s.match}"
-            if (s.sender.isNotBlank()) d += "\n" + getString(R.string.f_sender_wa) + ": " + s.sender
-            if (s.contains.isNotBlank()) d += "\n" + getString(R.string.f_contains) + ": " + s.contains
-            d += "\n" + getString(R.string.server_rule, if (s.kind == SourceKind.SMS) s.name.ifBlank { s.match } else s.sourceName())
-            text(d, 13f, into = c)
-            button(getString(R.string.edit), c) { edit(s) }
-            button(getString(R.string.delete), c) {
-                AlertDialog.Builder(this).setMessage(getString(R.string.delete_source, s.label.ifBlank { s.match }))
-                    .setPositiveButton(R.string.delete) { _, _ -> cfg.sources = cfg.sources.filter { it.id != s.id }; render() }
-                    .setNegativeButton(R.string.cancel, null).show()
-            }
+        if (list.isEmpty()) text(getString(R.string.no_sources), 14f, amber)
+        list.forEach { src ->
+            val res = when (src.kind) { SourceKind.SMS -> R.drawable.ic_sms; SourceKind.APP -> R.drawable.ic_app; SourceKind.WHATSAPP -> R.drawable.ic_chat }
+            var d = getString(when (src.kind) { SourceKind.SMS -> R.string.kind_sms; SourceKind.APP -> R.string.kind_app; SourceKind.WHATSAPP -> R.string.kind_wa })
+            d += " — " + src.match
+            if (src.sender.isNotBlank()) d += "\n" + getString(R.string.f_sender_wa_short) + ": " + src.sender
+            if (src.contains.isNotBlank()) d += "\n" + getString(R.string.f_contains_short) + ": " + src.contains
+            d += "\n" + getString(R.string.server_rule, if (src.kind == SourceKind.SMS) src.name.ifBlank { src.match } else src.sourceName())
+            val c = row(res, green, src.label.ifBlank { src.match }, d)
+            c.addView(icon(R.drawable.ic_chevron, muted, 20))
+            c.background = pressable(Color.WHITE, line)
+            c.isClickable = true; c.isFocusable = true
+            c.setOnClickListener { edit(src) }
         }
-        button(getString(R.string.add_sms)) { edit(blank(SourceKind.SMS)) }
-        button(getString(R.string.add_app)) { pickApp() }
-        button(getString(R.string.add_wa)) { pickChat() }
+        button(getString(R.string.add_source), primary = true) {
+            val kinds = arrayOf(getString(R.string.kind_sms), getString(R.string.kind_app), getString(R.string.kind_wa))
+            AlertDialog.Builder(this).setTitle(R.string.add_source).setItems(kinds) { _, n ->
+                when (n) { 0 -> edit(blank(SourceKind.SMS)); 1 -> pickApp(); else -> pickChat() }
+            }.show()
+        }
         if (list.any { it.kind == SourceKind.SMS }) button(getString(R.string.import_old)) { importOld() }
+    }
+
+    private fun confirmDelete(src: Source) {
+        AlertDialog.Builder(this).setMessage(getString(R.string.delete_source, src.label.ifBlank { src.match }))
+            .setPositiveButton(R.string.delete) { _, _ -> cfg.sources = cfg.sources.filter { it.id != src.id }; render() }
+            .setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun blank(k: SourceKind, match: String = "", sender: String = "", pkg: String = "", label: String = "", name: String = "") =
@@ -271,8 +391,9 @@ class MainActivity : Activity() {
         val sender = if (s.kind == SourceKind.WHATSAPP) field(R.string.f_sender_wa, s.sender, into = v) else null
         val name = if (s.kind != SourceKind.SMS) field(R.string.f_name, s.name.ifBlank { if (s.kind == SourceKind.WHATSAPP) "wa-1" else "" }, into = v) else null
         val contains = field(R.string.f_contains, s.contains, into = v)
-        AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(v) })
-            .setPositiveButton(R.string.save) { _, _ ->
+        val dialog = AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(v) })
+        if (cfg.sources.any { it.id == s.id }) dialog.setNeutralButton(R.string.delete) { _, _ -> confirmDelete(s) }
+        dialog.setPositiveButton(R.string.save) { _, _ ->
                 val m = match.text.toString().trim()
                 if (m.isEmpty() || m.contains('*')) { toast(getString(R.string.bad_match)); return@setPositiveButton }
                 if (s.kind == SourceKind.APP && m in Match.CHAT_APPS) { toast(getString(R.string.use_chat_source)); return@setPositiveButton }
@@ -328,17 +449,21 @@ class MainActivity : Activity() {
 
     // ───────── السجل
     private fun log() {
-        title(R.string.tab_log)
         val items = Outbox.get(this).recent()
-        if (items.isEmpty()) text(getString(R.string.empty_log))
-        items.forEach { i ->
+        if (items.isEmpty()) text(getString(R.string.empty_log), 15f, muted)
+        items.forEach { item ->
+            val m = try { JSONObject(item.body) } catch (e: Exception) { JSONObject() }
             val c = card()
-            text((if (i.sent) "✓ " else "… ") + i.label + " — " + time(i.occurred), 14f, if (i.sent) green else amber, true, c)
-            val j = try { JSONObject(i.body) } catch (e: Exception) { JSONObject() }
-            val t = j.optString("title")
-            if (t.isNotEmpty()) text(t, 13f, into = c)
-            text(j.optString("text"), 14f, into = c)
-            if (i.error.isNotEmpty()) text(i.error, 12f, red, into = c)
+            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            top.addView(icon(if (item.sent) R.drawable.ic_check else R.drawable.ic_clock, if (item.sent) green else amber, 20))
+            top.addView(TextView(this).apply { text = item.label; textSize = 14f; setTextColor(ink); setTypeface(typeface, Typeface.BOLD); setPadding(dp(8), 0, dp(8), 0) },
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            top.addView(TextView(this).apply { text = time(item.occurred); textSize = 12f; setTextColor(muted) })
+            c.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            val t = m.optString("title")
+            if (t.isNotEmpty()) text(t, 13f, muted, into = c)
+            text(m.optString("text"), 14f, into = c)
+            if (item.error.isNotEmpty()) text(item.error, 12f, red, into = c)
         }
     }
 
@@ -361,12 +486,14 @@ class MainActivity : Activity() {
     }
 
     private fun settings() {
-        title(R.string.tab_settings)
+        heading(R.string.step_connect)
         val save = connectionFields()
-        button(getString(R.string.save_and_test)) { if (save()) runTest() }
+        button(getString(R.string.save_and_test), primary = true) { if (save()) runTest() }
+        heading(R.string.section_privacy)
 
         val lock = Switch(this)
-        lock.text = getString(R.string.lock_feature); lock.isChecked = cfg.lock; lock.setPadding(0, dp(16), 0, dp(16))
+        lock.text = getString(R.string.lock_feature); lock.isChecked = cfg.lock; lock.setPadding(dp(4), dp(10), dp(4), dp(10))
+        lock.setTextColor(ink)
         lock.setOnCheckedChangeListener { v, on ->
             if (!v.isPressed) return@setOnCheckedChangeListener
             if (on) {
@@ -376,6 +503,7 @@ class MainActivity : Activity() {
         }
         body.addView(lock)
 
+        heading(R.string.section_copy)
         button(getString(R.string.export)) {
             val j = JSONObject().put("url", cfg.url).put("sources", Config.sourcesJson(cfg.sources))
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, j.toString()), getString(R.string.export)))
@@ -396,35 +524,35 @@ class MainActivity : Activity() {
                 }.setNegativeButton(R.string.cancel, null).show()
         }
         button(getString(R.string.run_wizard)) { cfg.wizardDone = false; step = 0; render() }
-        text(getString(R.string.about, BuildConfig.VERSION_NAME), 13f, Color.GRAY)
+        text(getString(R.string.about, BuildConfig.VERSION_NAME), 13f, muted).setPadding(dp(4), dp(18), dp(4), 0)
     }
 
     // ───────── معالج أول تشغيل
     private fun wizard() {
-        text(getString(R.string.step_of, step + 1, 4), 13f, Color.GRAY)
+        text(getString(R.string.step_of, step + 1, 4), 13f, muted).setPadding(dp(4), dp(10), dp(4), 0)
         when (step) {
             0 -> {
-                title(R.string.step_connect)
+                heading(R.string.step_connect)
                 val save = connectionFields()
-                button(getString(R.string.test_and_next)) { if (save()) runTest { step = 1; render() } }
+                button(getString(R.string.test_and_next), primary = true) { if (save()) runTest { step = 1; render() } }
                 button(getString(R.string.next_without_test)) { if (save()) { step = 1; render() } }
             }
             1 -> {
                 sources()
-                button(getString(R.string.next)) { if (cfg.sources.isEmpty()) toast(getString(R.string.no_sources)) else { step = 2; render() } }
+                button(getString(R.string.next), primary = true) { if (cfg.sources.isEmpty()) toast(getString(R.string.no_sources)) else { step = 2; render() } }
                 // اختيار محادثة واتساب من إشعار ظاهر يحتاج إذن قراءة الإشعارات
                 if (!Alerts.listenerEnabled(this)) button(getString(R.string.perm_listener)) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
             }
             2 -> {
-                title(R.string.step_permissions)
+                heading(R.string.step_permissions)
                 permissions()
-                button(getString(R.string.next)) { step = 3; render() }
+                button(getString(R.string.next), primary = true) { step = 3; render() }
             }
             else -> {
-                title(R.string.step_battery)
+                heading(R.string.step_battery)
                 text(getString(R.string.battery_help))
                 button(getString(R.string.app_page)) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-                button(getString(R.string.finish)) {
+                button(getString(R.string.finish), primary = true) {
                     cfg.wizardDone = true; screen = 0; step = 0
                     Jobs.ensure(this); NotifListener.instance?.rescan()
                     Capture.io.execute { Capture.scanSms(this) }
