@@ -1,0 +1,13 @@
+PASS  SMS from a registered sender arrives
+PASS  SMS fields
+PASS  long multipart SMS arrives whole
+PASS  unregistered sender is not sent
+PASS  verification code is not sent
+PASS  chat message from the chosen sender arrives
+PASS  other sender in the same chat is not sent
+PASS  chat fields
+PASS  another chat is not sent
+PASS  app notification arrives
+PASS  sweep does not resend or duplicate
+PASS  queued message is delivered after the server returns
+PASS  no crash
