@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- نسخة التجربة فقط: لا تُنشر. تسمح بـhttp لخادم وهمي وبإعداد التطبيق من الحاسوب. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true">
+        <receiver android:name=".DebugReceiver" android:exported="true" />
+    </application>
+</manifest>
