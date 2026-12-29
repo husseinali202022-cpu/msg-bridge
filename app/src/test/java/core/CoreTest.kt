@@ -38,6 +38,7 @@ class CoreTest {
         assertEquals("2", Match.sms(sources, "Wallet", "أضيف 5 رص:10")?.id)
         assertEquals("3", Match.app(sources, "com.example.wallet", "t", "b")?.id)
         assertNull(Match.app(sources, "com.example.other", "t", "b"))
+        assertNull(Match.app(listOf(Source("9", SourceKind.APP, "com.whatsapp.w4b")), "com.whatsapp.w4b", "t", "b"))
         assertEquals("4", Match.whatsapp(sources, "com.whatsapp.w4b", "مجموعة التجربة (2 رسائل)", "مرسل وهمي", "نص")?.id)
         assertNull(Match.whatsapp(sources, "com.whatsapp.w4b", "مجموعة التجربة", "شخص آخر", "نص"))
         assertNull(Match.whatsapp(sources, "com.whatsapp.w4b", "محادثة خاصة", "مرسل وهمي", "نص"))

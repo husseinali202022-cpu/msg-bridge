@@ -66,7 +66,7 @@ object Capture {
 
     fun notification(c: Context, sbn: StatusBarNotification): Int {
         val sources = Config(c).sources.filter {
-            (it.kind == SourceKind.APP && it.match == sbn.packageName) || (it.kind == SourceKind.WHATSAPP && it.pkg == sbn.packageName)
+            (it.kind == SourceKind.APP && it.match == sbn.packageName && sbn.packageName !in Match.CHAT_APPS) || (it.kind == SourceKind.WHATSAPP && it.pkg == sbn.packageName)
         }
         if (sources.isEmpty()) return 0
         val n = sbn.notification

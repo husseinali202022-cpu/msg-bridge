@@ -82,4 +82,5 @@
     <string name="back">رجوع</string>
     <string name="finish">إنهاء</string>
     <string name="battery_help">في هواتف سامسونج: من صفحة التطبيق ← البطارية ← «غير مقيد». ثم من إعدادات البطارية أضفه إلى «التطبيقات التي لا تدخل في وضع السكون». ولا تضغط «فرض الإيقاف».</string>
+    <string name="use_chat_source">لواتساب استعمل «محادثة واتساب» حتى لا تُرسل محادثاتك الأخرى</string>
 </resources>

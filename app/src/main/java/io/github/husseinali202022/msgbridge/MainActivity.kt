@@ -22,6 +22,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
+import io.github.husseinali202022.msgbridge.core.Match
 import io.github.husseinali202022.msgbridge.core.Server
 import io.github.husseinali202022.msgbridge.core.Source
 import io.github.husseinali202022.msgbridge.core.SourceKind
@@ -73,7 +74,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
-        Sender.flush(this)
+        // بعد الإرسال تُحدَّث شاشة الحالة حتى لا تبقى أرقام قديمة
+        Sender.flush(this) { runOnUiThread { if (cfg.wizardDone && screen == 0 && !isDestroyed) render() } }
     }
 
     override fun onStop() {
@@ -273,6 +275,7 @@ class MainActivity : Activity() {
             .setPositiveButton(R.string.save) { _, _ ->
                 val m = match.text.toString().trim()
                 if (m.isEmpty() || m.contains('*')) { toast(getString(R.string.bad_match)); return@setPositiveButton }
+                if (s.kind == SourceKind.APP && m in Match.CHAT_APPS) { toast(getString(R.string.use_chat_source)); return@setPositiveButton }
                 val n = s.copy(
                     match = m, label = label.text.toString().trim(), sender = sender?.text?.toString()?.trim() ?: "",
                     name = name?.text?.toString()?.trim()?.take(80) ?: "", contains = contains.text.toString().trim()
@@ -288,7 +291,7 @@ class MainActivity : Activity() {
         val pm = packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
-            .filter { it.second != packageName }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
+            .filter { it.second != packageName && it.second !in Match.CHAT_APPS }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
         val names = apps.map { "${it.first}\n${it.second}" } + getString(R.string.type_manually)
         AlertDialog.Builder(this).setTitle(R.string.add_app).setItems(names.toTypedArray()) { _, i ->
             if (i < apps.size) edit(blank(SourceKind.APP, apps[i].second, label = apps[i].first)) else edit(blank(SourceKind.APP))

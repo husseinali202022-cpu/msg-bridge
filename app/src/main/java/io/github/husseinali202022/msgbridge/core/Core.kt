@@ -54,11 +54,13 @@ data class Source(
 }
 
 object Match {
+    /** تطبيقا واتساب لا يُضافان مصدر «إشعارات تطبيق»: ذلك يرسل كل المحادثات الخاصة. لهما مصدر «محادثة» وحده. */
+    val CHAT_APPS = setOf("com.whatsapp", "com.whatsapp.w4b")
     fun passes(s: Source, text: String): Boolean = s.contains.isBlank() || Text.clean(text).contains(Text.clean(s.contains), ignoreCase = true)
     fun sms(sources: List<Source>, from: String, text: String): Source? =
         sources.firstOrNull { it.kind == SourceKind.SMS && Text.same(it.match, from) && passes(it, text) }
     fun app(sources: List<Source>, pkg: String, title: String, text: String): Source? =
-        sources.firstOrNull { it.kind == SourceKind.APP && it.match == pkg && passes(it, "$title\n$text") }
+        if (pkg in CHAT_APPS) null else sources.firstOrNull { it.kind == SourceKind.APP && it.match == pkg && passes(it, "$title\n$text") }
     fun whatsapp(sources: List<Source>, pkg: String, chat: String, sender: String, text: String): Source? =
         sources.firstOrNull {
             it.kind == SourceKind.WHATSAPP && it.pkg == pkg && Text.same(it.match, Text.chatName(chat)) &&
